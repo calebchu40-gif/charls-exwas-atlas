@@ -1,7 +1,7 @@
-/* CHARLS ExWAS Atlas v3 — NHANES-style browse-by-concept atlas */
+/* CHARLS ExWAS Atlas v3 — NHANES-style atlas */
 "use strict";
 
-const state = { index: null, cache: new Map(), tab: "effect" };
+const state = { index: null, cache: new Map(), tab: "" };
 const app = document.getElementById("app");
 const nf = new Intl.NumberFormat("zh-CN");
 
@@ -53,62 +53,82 @@ const kindName = (kind) => (kind === "e" ? "暴露" : "结局");
 function setNav(id) {
   document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.nav === id));
 }
-
 function tableHead(cols) {
   return "<thead><tr>" + cols.map((c) => '<th class="' + (c.num ? "num" : "") + '">' + c.t + "</th>").join("") + "</tr></thead>";
 }
 
-/* ---------- 关于 ---------- */
+/* ---------- 关于（只有介绍） ---------- */
 function aboutPage() {
-  const i = state.index;
-  return `
-  <section class="hero">
-    <h1>CHARLS 暴露组-表型组图谱</h1>
-    <p>中国健康与养老追踪调查（CHARLS）2011–2020 五波的横断面暴露组-表型组关联图谱。按暴露或按结局浏览关联结果：显著与不显著都列出，仅供检索参考，不作因果结论。</p>
+  return `<section class="hero">
+    <h1>CHARLS 表型组-暴露组图谱</h1>
+    <p class="lead">中国健康与养老追踪调查（CHARLS）2011–2020 五波的横断面暴露组-表型组关联图谱。选择暴露或结局后可查看对应关联结果；显著与不显著都列出，仅供检索参考。</p>
   </section>
-  <div class="stats">
-    <div class="stat"><b>${nf.format(i.n_rows)}</b><span>公开层结果行</span></div>
-    <div class="stat"><b>${nf.format(i.n_exposures)}</b><span>暴露概念</span></div>
-    <div class="stat"><b>${nf.format(i.n_phenotypes)}</b><span>结局概念</span></div>
-    <div class="stat"><b>${nf.format(Object.keys(i.groups || {}).length)}</b><span>暴露组</span></div>
+  <div class="about-grid">
+    <div class="schematic" aria-label="研究示意">
+      <svg viewBox="0 0 520 240" role="img">
+        <circle cx="95" cy="120" r="66" fill="#e8f1f7" stroke="#9bb7c9"/>
+        <text x="95" y="112" text-anchor="middle" font-size="15" fill="#1a1a1a">暴露</text>
+        <text x="95" y="134" text-anchor="middle" font-size="12" fill="#5b6770">环境 / 行为</text>
+        <circle cx="425" cy="120" r="66" fill="#f3ece2" stroke="#c9b79b"/>
+        <text x="425" y="112" text-anchor="middle" font-size="15" fill="#1a1a1a">结局</text>
+        <text x="425" y="134" text-anchor="middle" font-size="12" fill="#5b6770">健康表型</text>
+        <rect x="215" y="92" width="90" height="56" rx="6" fill="#fff" stroke="#9bb7c9"/>
+        <text x="260" y="116" text-anchor="middle" font-size="13" fill="#1a1a1a">ExWAS</text>
+        <text x="260" y="134" text-anchor="middle" font-size="11" fill="#5b6770">逐波加权回归</text>
+        <line x1="163" y1="120" x2="211" y2="120" stroke="#8a9aa5" marker-end="url(#a)"/>
+        <line x1="309" y1="120" x2="357" y2="120" stroke="#8a9aa5" marker-end="url(#a)"/>
+        <defs><marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#8a9aa5"/></marker></defs>
+      </svg>
+    </div>
+    <div>
+      <h2>概述</h2>
+      <p class="muted">非遗传的环境与行为暴露可能影响多种健康表型，但证据分散。本图谱在 CHARLS 五个调查波次中，按结局模块分别做调查加权的暴露组-表型组关联扫描（ExWAS），并把结果整理为可检索的网页：按暴露浏览、按结局浏览或按暴露组浏览。</p>
+      <p class="muted">本页只做介绍。关联结果只在选择具体暴露或结局后显示；所有结果均为横断面关联，不作因果解释。</p>
+    </div>
   </div>
-  <div class="cards3">
-    <a class="entry" href="#/p"><b>按结局浏览</b><span>选择一个健康结局，查看与它关联的全部暴露。</span></a>
-    <a class="entry" href="#/e"><b>按暴露浏览</b><span>选择一个环境或行为暴露，查看它关联的全部结局。</span></a>
-    <a class="entry" href="#/groups"><b>按暴露组浏览</b><span>按环境/行为领域分组进入，再选择具体暴露。</span></a>
-  </div>
-  <div class="card">
-    <h2>数据与方法</h2>
-    <p class="muted">逐波、逐模块的横断面 survey-weighted ExWAS；统一 M1（年龄、年龄²、性别、教育、城乡/地区）；按结局模块选择权重；family 内 BY + Bonferroni。ADL/IADL、情绪、自评健康等有序量表按序数分数估计。跨波不合并。</p>
-    <p><a href="#/methods">查看完整方法与限制 →</a></p>
+  <div class="card about-links">
+    <h2>数据与代码</h2>
+    <p class="muted">数据来自 CHARLS 官方发布；本站只发布聚合结果，不含个体记录。分析代码与站点源码见
+      <a href="https://github.com/calebchu40-gif/charls-exwas-atlas" target="_blank" rel="noopener">GitHub 仓库</a>。</p>
+    <p class="muted">方法、权重与多重检验的具体说明见 <a href="#/methods">方法与数据</a>。</p>
   </div>`;
 }
 
 /* ---------- 选择页 ---------- */
 function selectorPage(kind) {
-  return `<div class="hero"><h1>按${kindName(kind)}浏览</h1><p>先选择一个${kindName(kind)}，再查看它的关联结果；未选择时不显示任何关联结果。</p></div>
-  <div class="search"><input id="sel" placeholder="搜索${kindName(kind)}名称或变量码"></div>
-  <div id="sellist" class="select-list"></div>`;
+  return `<div class="hero"><h1>按${kindName(kind)}浏览</h1><p class="lead">先选择一个${kindName(kind)}，再查看它的关联结果。</p></div>
+  <div class="browse-layout">
+    <aside class="browse-side">
+      <div class="side-title">By ${kind === "e" ? "Exposure" : "Phenotype"}</div>
+      <select id="selselect" size="18" class="sel-select"></select>
+      <input id="selfilter" class="sel-filter" placeholder="过滤">
+    </aside>
+    <section class="browse-main">
+      <div class="empty">从左侧选择一个${kindName(kind)}以查看结果。</div>
+    </section>
+  </div>`;
 }
 
-function renderSelector(kind) {
-  const q = (document.getElementById("sel").value || "").trim().toLowerCase();
-  const list = Object.entries(metaOf(kind)).map(([id, v]) => ({ id, ...v, label: v.label_zh || v.label || id }))
-    .filter((x) => !q || x.label.toLowerCase().includes(q) || x.id.toLowerCase().includes(q) || (x.code || []).join(" ").toLowerCase().includes(q))
+function fillSelector(kind, q) {
+  const sel = document.getElementById("selselect");
+  if (!sel) return;
+  const list = Object.entries(metaOf(kind)).map(([id, v]) => ({ id, label: v.label_zh || v.label || id }))
+    .filter((x) => !q || x.label.toLowerCase().includes(q) || x.id.toLowerCase().includes(q))
     .sort((a, b) => String(a.label).localeCompare(String(b.label), "zh"));
-  document.getElementById("sellist").innerHTML = list.length
-    ? list.map((x) => '<a class="select-item" href="#/' + kind + "/" + encodeURIComponent(x.id) + '"><span>' + esc(x.label) + '</span><span class="code">' + esc((x.code || []).slice(0, 2).join(", ")) + "</span></a>").join("")
-    : '<div class="empty">没有匹配的' + kindName(kind) + "</div>";
+  sel.innerHTML = list.map((x) => '<option value="' + esc(x.id) + '">' + esc(x.label) + "</option>").join("");
+  sel.onchange = () => { if (sel.value) location.hash = "#/" + kind + "/" + encodeURIComponent(sel.value); };
 }
 
-/* ---------- 实体页（选择后才显示结果） ---------- */
-function entityTabs() {
-  return `<div class="tabs">
-    <button class="tab ${state.tab === "effect" ? "active" : ""}" data-tab="effect">效应量</button>
-    <button class="tab ${state.tab === "scatter" ? "active" : ""}" data-tab="scatter">−log(P) vs 效应量</button>
-    <button class="tab ${state.tab === "cross" ? "active" : ""}" data-tab="cross">跨波一致性</button>
-    <button class="tab ${state.tab === "sens" ? "active" : ""}" data-tab="sens">调整敏感性</button>
-  </div><div id="panel" class="panel"></div>`;
+/* ---------- 实体页 ---------- */
+function tabsFor(kind) {
+  if (kind === "p") return [
+    ["group", "-log(P) vs 暴露组"], ["effect", "效应量"], ["scatter", "-log(P) vs 效应量"],
+    ["r2", "R²"], ["sens", "规格敏感性"],
+  ];
+  return [
+    ["effect", "效应量"], ["scatter", "-log(P) vs 效应量"], ["hist", "效应量直方图"],
+    ["r2", "R²"], ["sens", "规格敏感性"],
+  ];
 }
 
 function filterBar() {
@@ -118,10 +138,9 @@ function filterBar() {
     <label>模型<select id="fmo"><option value="">全部</option><option value="M1" selected>M1</option><option value="M0">M0</option></select></label>
     <label>q 阈值<select id="fq"><option value="">全部</option><option value="0.05">q&lt;0.05</option><option value="0.01">q&lt;0.01</option></select></label>
     <label>最小 n<input id="fn" type="number" min="0" step="50" placeholder="0"></label>
-    <label>按<select id="fs"><option value="q">q 升序</option><option value="p">p 升序</option><option value="n">n 降序</option></select></label>
+    <label>排序<select id="fs"><option value="q">q 升序</option><option value="p">p 升序</option><option value="n">n 降序</option></select></label>
   </div>`;
 }
-
 function fillFilters(rows) {
   const add = (id, vals) => {
     const sel = document.getElementById(id);
@@ -131,7 +150,6 @@ function fillFilters(rows) {
   add("fw", [...new Set(rows.map((r) => r.w))].sort());
   add("fm", [...new Set(rows.map((r) => r.m))].sort());
 }
-
 function applyFilters(rows) {
   const w = document.getElementById("fw").value;
   const m = document.getElementById("fm").value;
@@ -146,88 +164,99 @@ function applyFilters(rows) {
   return out;
 }
 
-function rowsTable(rows, kind) {
+function summaryTable(rows, kind) {
   const other = kind === "e" ? "p" : "e";
-  const head = tableHead([
-    { t: kindName(other) }, { t: "波次" }, { t: "模块" }, { t: "模型" }, { t: "效应" },
-    { t: "95% CI" }, { t: "p", num: true }, { t: "q (BY)", num: true }, { t: "n", num: true }, { t: "标记" },
-  ]);
-  const body = rows.slice(0, 500).map((r) => {
-    const oid = r[other];
-    const lab = labelOf(other, oid);
-    const href = "#/pair/" + encodeURIComponent(r.e) + "/" + encodeURIComponent(r.p);
-    const qtag = r.q !== null && r.q < 0.05 ? '<span class="tag q">q&lt;0.05</span>' : "";
-    const ord = r.pf === "ordinal_score" ? '<span class="tag ord">序数分数</span>' : "";
+  return "<table>" + tableHead([
+    { t: kindName(other) }, { t: "效应量", num: true }, { t: "-log10(P)", num: true }, { t: "显著性" },
+    { t: "样本量 n", num: true }, { t: "波次" }, { t: "模块" },
+  ]) + "<tbody>" + rows.slice(0, 500).map((r) => {
+    const lab = labelOf(other, r[other]);
+    const neglog = r.pv && r.pv > 0 ? (-Math.log10(r.pv)).toFixed(1) : "—";
+    const sig = r.q !== null && r.q < 0.05 ? '<span class="tag q">q&lt;0.05</span>' : (r.pv !== null && r.pv < 0.05 ? '<span class="tag">p&lt;0.05</span>' : "");
+    const ord = r.pf === "ordinal_score" ? ' <span class="tag ord">序数</span>' : "";
     return "<tr>" +
-      '<td><a href="' + href + '">' + esc(lab.label) + "</a></td>" +
-      "<td>" + esc(r.w) + "</td><td>" + esc(r.m) + "</td><td>" + esc(r.mo) + "</td>" +
-      "<td>" + esc(effectText(r)) + "</td>" +
-      '<td class="muted">' + fmtNum(r.lo) + " – " + fmtNum(r.hi) + "</td>" +
-      '<td class="num">' + fmtP(r.pv) + "</td>" +
-      '<td class="num">' + (r.q === null ? "—" : fmtP(r.q)) + "</td>" +
+      '<td><a href="#/pair/' + encodeURIComponent(r.e) + "/" + encodeURIComponent(r.p) + '">' + esc(lab.label) + "</a></td>" +
+      '<td class="num">' + esc(effectText(r)) + " (" + fmtNum(r.lo) + " – " + fmtNum(r.hi) + ")" + "</td>" +
+      '<td class="num">' + neglog + "</td>" +
+      "<td>" + sig + ord + "</td>" +
       '<td class="num">' + (r.n === null ? "—" : nf.format(r.n)) + "</td>" +
-      "<td>" + qtag + " " + ord + "</td></tr>";
-  }).join("");
-  return "<table>" + head + "<tbody>" + body + "</tbody></table>" + (rows.length > 500 ? '<p class="muted">只显示前 500 行，请用筛选缩小范围。</p>' : "");
+      "<td>" + esc(r.w) + "</td><td>" + esc(r.m) + "</td></tr>";
+  }).join("") + "</tbody></table>";
 }
 
 const WAVE_COLORS = { 2011: "#1f77b4", 2013: "#d62728", 2015: "#2ca02c", 2018: "#9467bd", 2020: "#ff7f0e" };
 
-function scatterPanel(rows) {
+function scatterEffect(rows) {
   const pts = rows.filter((r) => r.mo === "M1" && r.b !== null && r.pv !== null && r.pv > 0);
   if (!pts.length) return '<div class="empty">没有可绘制的 M1 结果</div>';
-  const xs = pts.map((r) => r.b);
-  const ys = pts.map((r) => Math.min(30, -Math.log10(r.pv)));
+  const xs = pts.map((r) => r.b), ys = pts.map((r) => Math.min(30, -Math.log10(r.pv)));
   const xmin = Math.min(...xs), xmax = Math.max(...xs), ymax = Math.max(2, ...ys);
-  const W = 900, H = 420, pad = 56;
+  const W = 900, H = 430, pad = 60;
   const sx = (x) => pad + ((x - xmin) / (xmax - xmin || 1)) * (W - 2 * pad);
   const sy = (y) => H - pad - (y / ymax) * (H - 2 * pad);
   const dots = pts.slice(0, 5000).map((r) => {
     const y = Math.min(30, -Math.log10(r.pv));
     const sig = r.q !== null && r.q < 0.05;
-    return '<circle cx="' + sx(r.b).toFixed(1) + '" cy="' + sy(y).toFixed(1) + '" r="' + (sig ? 3.2 : 2.2) + '" fill="' + (WAVE_COLORS[r.w] || "#888") + '" opacity="' + (sig ? 0.9 : 0.45) + '"><title>' + esc(labelOf("e", r.e).label) + " / " + esc(labelOf("p", r.p).label) + " · " + r.w + " · " + esc(effectText(r)) + " · p=" + fmtP(r.pv) + "</title></circle>";
+    return '<circle cx="' + sx(r.b).toFixed(1) + '" cy="' + sy(y).toFixed(1) + '" r="' + (sig ? 3.4 : 2.2) + '" fill="' + (WAVE_COLORS[r.w] || "#888") + '" opacity="' + (sig ? 0.9 : 0.4) + '"><title>' + esc(labelOf("e", r.e).label) + " / " + esc(labelOf("p", r.p).label) + " · " + r.w + " · " + esc(effectText(r)) + " · p=" + fmtP(r.pv) + "</title></circle>";
   }).join("");
   const legend = Object.entries(WAVE_COLORS).map(([w, c]) => '<span class="chip" style="border-left:4px solid ' + c + '">' + w + "</span>").join("");
   return '<div class="chips">' + legend + '<span class="chip">共 ' + nf.format(pts.length) + " 个 M1 结果</span></div>" +
-    '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet">' +
+    '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' +
     '<line x1="' + pad + '" y1="' + (H - pad) + '" x2="' + (W - pad) + '" y2="' + (H - pad) + '" stroke="#999"/>' +
     '<line x1="' + pad + '" y1="' + pad + '" x2="' + pad + '" y2="' + (H - pad) + '" stroke="#999"/>' +
-    '<text x="' + (W / 2) + '" y="' + (H - 14) + '" text-anchor="middle" font-size="13" fill="#555">效应量（β 或 log OR）</text>' +
-    '<text x="16" y="' + (H / 2) + '" text-anchor="middle" font-size="13" fill="#555" transform="rotate(-90 16 ' + (H / 2) + ')">−log10(p)</text>' +
+    '<text x="' + (W / 2) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="13" fill="#555">效应量（β 或 log OR）</text>' +
+    '<text x="18" y="' + (H / 2) + '" text-anchor="middle" font-size="13" fill="#555" transform="rotate(-90 18 ' + (H / 2) + ')">−log10(p)</text>' +
     dots + "</svg>" +
-    '<p class="muted">点为每个波次×模块的 M1 关联；实心表示 q&lt;0.05。悬停可看具体暴露/结局。</p>';
+    '<p class="muted">点为每个波次×模块的 M1 关联；实心为 q&lt;0.05。</p>';
 }
 
-function crossPanel(rows, kind) {
-  const other = kind === "e" ? "p" : "e";
-  const by = new Map();
-  for (const r of rows) {
-    if (r.mo !== "M1" || r.b === null) continue;
-    const id = r[other];
-    if (!by.has(id)) by.set(id, []);
-    by.get(id).push(r);
-  }
-  const out = [];
-  for (const [pid, arr] of by) {
-    const waves = new Map();
-    for (const r of arr) if (!waves.has(r.w)) waves.set(r.w, r);
-    const k = waves.size;
-    if (k < 2) continue;
-    const pos = [...waves.values()].filter((r) => r.b > 0).length;
-    const hits = [...waves.values()].filter((r) => r.pv !== null && r.pv < 0.05).length;
-    const minq = Math.min(...arr.map((r) => (r.q === null ? 1 : r.q)));
-    out.push({ pid, k, pos, neg: k - pos, hits, minq });
-  }
-  out.sort((a, b) => b.k - a.k || a.minq - b.minq);
-  if (!out.length) return '<div class="empty">该' + kindName(kind) + "没有跨 ≥2 波的配对</div>";
-  return "<p class=\"muted\">出现于 ≥2 波的配对：" + out.length + " 个。方向一致与 nominal 命中都是描述性统计，不是复现率。</p>" +
-    "<table>" + tableHead([{ t: kindName(other) }, { t: "波数", num: true }, { t: "同向", num: true }, { t: "反向", num: true }, { t: "≥2 波 p<0.05", num: true }, { t: "最小 q", num: true }]) +
-    "<tbody>" + out.map((x) => {
-      const href = kind === "e" ? "#/pair/" + encodeURIComponent(state.currentId) + "/" + encodeURIComponent(x.pid) : "#/pair/" + encodeURIComponent(x.pid) + "/" + encodeURIComponent(state.currentId);
-      return '<tr><td><a href="' + href + '">' + esc(labelOf(other, x.pid).label) + "</a></td>" +
-        '<td class="num">' + x.k + '</td><td class="num">' + Math.max(x.pos, x.neg) + '</td><td class="num">' + Math.min(x.pos, x.neg) + '</td>' +
-        '<td class="num">' + x.hits + '</td><td class="num">' + (x.minq >= 1 ? "—" : fmtP(x.minq)) + "</td></tr>";
-    }).join("") + "</tbody></table>";
+function scatterGroup(rows) {
+  const pts = rows.filter((r) => r.mo === "M1" && r.b !== null && r.pv !== null && r.pv > 0);
+  if (!pts.length) return '<div class="empty">没有可绘制的 M1 结果</div>';
+  const groups = [...new Set(pts.map((r) => labelOf("e", r.e).group_zh || "未分类"))].sort((a, b) => a.localeCompare(b, "zh"));
+  const idx = new Map(groups.map((g, i) => [g, i]));
+  const ys = pts.map((r) => Math.min(30, -Math.log10(r.pv)));
+  const ymax = Math.max(2, ...ys);
+  const W = 940, H = 440, pad = 60, gw = (W - 2 * pad) / Math.max(1, groups.length);
+  const sy = (y) => H - pad - (y / ymax) * (H - 2 * pad);
+  const colors = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#7f7f7f", "#bcbd22"];
+  const dots = pts.slice(0, 5000).map((r, i) => {
+    const g = labelOf("e", r.e).group_zh || "未分类";
+    const cx = pad + idx.get(g) * gw + gw / 2 + (((i * 37) % 100) / 100 - 0.5) * gw * 0.5;
+    const y = Math.min(30, -Math.log10(r.pv));
+    const sig = r.q !== null && r.q < 0.05;
+    return '<circle cx="' + cx.toFixed(1) + '" cy="' + sy(y).toFixed(1) + '" r="' + (sig ? 3.2 : 2.0) + '" fill="' + colors[idx.get(g) % colors.length] + '" opacity="' + (sig ? 0.85 : 0.3) + '"><title>' + esc(labelOf("e", r.e).label) + " · " + esc(g) + " · " + esc(effectText(r)) + " · p=" + fmtP(r.pv) + "</title></circle>";
+  }).join("");
+  const labels = groups.map((g, i) => '<text x="' + (pad + i * gw + gw / 2) + '" y="' + (H - pad + 16) + '" text-anchor="end" font-size="11" fill="#555" transform="rotate(-35 ' + (pad + i * gw + gw / 2) + " " + (H - pad + 16) + ')">' + esc(g) + "</text>").join("");
+  return '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' +
+    '<line x1="' + pad + '" y1="' + (H - pad) + '" x2="' + (W - pad) + '" y2="' + (H - pad) + '" stroke="#999"/>' +
+    '<line x1="' + pad + '" y1="' + pad + '" x2="' + pad + '" y2="' + (H - pad) + '" stroke="#999"/>' +
+    '<text x="' + (W / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="#555">暴露组</text>' +
+    '<text x="16" y="' + (H / 2) + '" text-anchor="middle" font-size="12" fill="#555" transform="rotate(-90 16 ' + (H / 2) + ')">−log10(p)</text>' +
+    dots + labels + "</svg>" +
+    '<p class="muted">按暴露组排列每个 M1 关联的 −log10(p)；实心为 q&lt;0.05。</p>';
+}
+
+function histPanel(rows) {
+  const vals = rows.filter((r) => r.mo === "M1" && r.b !== null).map((r) => r.b);
+  if (!vals.length) return '<div class="empty">没有可绘制的 M1 结果</div>';
+  const min = Math.min(...vals), max = Math.max(...vals), bins = 50;
+  const width = (max - min) / bins || 1;
+  const counts = new Array(bins).fill(0);
+  vals.forEach((v) => { const i = Math.min(bins - 1, Math.floor((v - min) / width)); counts[i]++; });
+  const maxC = Math.max(...counts);
+  const W = 900, H = 380, pad = 50;
+  const bw = (W - 2 * pad) / bins;
+  const bars = counts.map((c, i) => '<rect x="' + (pad + i * bw).toFixed(1) + '" y="' + (H - pad - (c / maxC) * (H - 2 * pad)).toFixed(1) + '" width="' + (bw - 1).toFixed(1) + '" height="' + ((c / maxC) * (H - 2 * pad)).toFixed(1) + '" fill="#1f5c8b" opacity="0.75"><title>' + (min + i * width).toFixed(2) + " ~ " + (min + (i + 1) * width).toFixed(2) + "：" + c + " 行</title></rect>").join("");
+  return '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' +
+    '<line x1="' + pad + '" y1="' + (H - pad) + '" x2="' + (W - pad) + '" y2="' + (H - pad) + '" stroke="#999"/>' +
+    '<text x="' + (W / 2) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="12" fill="#555">效应量（β 或 log OR）</text>' +
+    bars + "</svg><p class=\"muted\">展示该暴露全部 M1 结果的效应量分布。</p>";
+}
+
+function r2Panel() {
+  return '<div class="card" style="border:none;padding:0"><h3>R²</h3>' +
+    '<p class="muted">本轮 v3 尚未计算增量 R²，因此该板块暂不提供数值。v2 的 R² 仅覆盖 12,702 行、且公开层 withheld；在重算并复核前不展示。</p></div>';
 }
 
 function sensPanel(rows, kind) {
@@ -243,7 +272,7 @@ function sensPanel(rows, kind) {
   for (const [key, r1] of m1) if (m0.has(key)) pairs.push({ r0: m0.get(key), r1 });
   if (!pairs.length) return '<div class="empty">没有同时具备 M0 与 M1 的配对</div>';
   pairs.sort((a, b) => Math.abs(b.r1.b - b.r0.b) - Math.abs(a.r1.b - a.r0.b));
-  return '<p class="muted">M0（未调整）与 M1（年龄/性别/教育/城乡）在同一配对上的估计对比，用于观察调整带来的变化。下方列出变化最大的 40 对。</p>' +
+  return '<p class="muted">M0（未调整）与 M1（年龄/性别/教育/城乡）在同一配对上的估计对比，列出变化最大的 40 对。</p>' +
     "<table>" + tableHead([{ t: kindName(other) }, { t: "波次" }, { t: "M0" }, { t: "M1" }, { t: "差值", num: true }]) +
     "<tbody>" + pairs.slice(0, 40).map((p) => '<tr><td>' + esc(labelOf(other, p.r1[other]).label) + "</td><td>" + esc(p.r1.w) +
       '</td><td>' + esc(effectText(p.r0)) + '</td><td>' + esc(effectText(p.r1)) + '</td><td class="num">' + fmtNum(p.r1.b - p.r0.b) + "</td></tr>").join("") +
@@ -256,14 +285,18 @@ function renderPanel(rows, kind) {
   if (state.tab === "effect") {
     panel.innerHTML = filterBar() + '<div id="tbody"></div>';
     fillFilters(rows);
-    const draw = () => { document.getElementById("tbody").innerHTML = rowsTable(applyFilters(rows), kind); };
+    const draw = () => { document.getElementById("tbody").innerHTML = summaryTable(applyFilters(rows), kind); };
     ["fw", "fm", "fmo", "fq", "fs"].forEach((x) => (document.getElementById(x).onchange = draw));
     document.getElementById("fn").oninput = draw;
     draw();
   } else if (state.tab === "scatter") {
-    panel.innerHTML = scatterPanel(rows);
-  } else if (state.tab === "cross") {
-    panel.innerHTML = crossPanel(rows, kind);
+    panel.innerHTML = scatterEffect(rows);
+  } else if (state.tab === "group") {
+    panel.innerHTML = scatterGroup(rows);
+  } else if (state.tab === "hist") {
+    panel.innerHTML = histPanel(rows);
+  } else if (state.tab === "r2") {
+    panel.innerHTML = r2Panel();
   } else {
     panel.innerHTML = sensPanel(rows, kind);
   }
@@ -272,23 +305,19 @@ function renderPanel(rows, kind) {
 async function entityPage(kind, id, tab) {
   let rows;
   try { rows = await getRows(kind, id); }
-  catch (err) {
-    app.innerHTML = '<div class="empty">未找到该' + kindName(kind) + '，或数据未发布。<br><a href="#/' + kind + '">返回列表</a></div>';
-    return;
-  }
+  catch (err) { app.innerHTML = '<div class="empty">未找到该' + kindName(kind) + '。<br><a href="#/' + kind + '">返回列表</a></div>'; return; }
   const meta = labelOf(kind, id);
   state.currentId = id;
-  state.tab = ["effect", "scatter", "cross", "sens"].includes(tab) ? tab : "effect";
-  app.innerHTML = `<p class="muted"><a href="#/${kind}">← 返回${kindName(kind)}列表</a> · ${kindName(kind)}</p>
-  <div class="hero" style="padding-top:8px"><h1>${esc(meta.label)}</h1>
-  <div class="chips">
-    <span class="chip">变量码 ${esc((meta.code || []).slice(0, 3).join(", ") || "—")}</span>
-    <span class="chip">模块 ${esc((meta.modules || []).join(" / ") || "—")}</span>
-    ${meta.group ? '<span class="chip">' + esc(meta.group_zh || meta.group) + "</span>" : ""}
-    <span class="chip">波次 ${esc((meta.waves || []).join(" / "))}</span>
-    <span class="chip">${nf.format(rows.length)} 行结果</span>
-  </div></div>
-  ${entityTabs()}`;
+  const tabs = tabsFor(kind);
+  state.tab = tabs.some((t) => t[0] === tab) ? tab : tabs[0][0];
+  app.innerHTML = `<p class="muted"><a href="#/${kind}">← 按${kindName(kind)}浏览</a></p>
+  <div class="entity-head">
+    <h1>${esc(meta.label)}</h1>
+    <p class="cat">Category: ${esc(kind === "e" ? (meta.group_zh || meta.group || "未分类") : ((meta.modules || []).join(" / ") || "—"))}</p>
+    <p class="muted">变量码 ${esc((meta.code || []).slice(0, 3).join(", ") || "—")} · 波次 ${esc((meta.waves || []).join(" / "))} · ${nf.format(rows.length)} 行结果</p>
+  </div>
+  <div class="tabs">${tabs.map((t) => '<button class="tab ' + (state.tab === t[0] ? "active" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>").join("")}</div>
+  <div id="panel" class="panel"></div>`;
   renderPanel(rows, kind);
   document.querySelectorAll(".tab").forEach((b) => {
     b.onclick = () => { state.tab = b.dataset.tab; document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b)); renderPanel(rows, kind); };
@@ -304,33 +333,48 @@ async function pairPage(e, p) {
   const k = waves.size;
   const same = Math.max([...waves.values()].filter((r) => r.b > 0).length, [...waves.values()].filter((r) => r.b < 0).length);
   const hit = [...waves.values()].filter((r) => r.pv !== null && r.pv < 0.05).length;
-  app.innerHTML = '<p class="muted"><a href="#/e/' + encodeURIComponent(e) + '">← 返回暴露</a> · 配对</p>' +
-    '<div class="hero" style="padding-top:8px"><h1>' + esc(el.label) + ' <span class="muted">→</span> ' + esc(pl.label) + "</h1>" +
-    '<div class="chips"><span class="chip">暴露码 ' + esc((el.code || [])[0] || "—") + '</span><span class="chip">结局码 ' + esc((pl.code || [])[0] || "—") +
-    '</span><span class="chip">出现于 ' + k + ' 波</span><span class="chip">方向一致 ' + same + " / " + k + '</span><span class="chip">nominal p&lt;0.05: ' + hit + " 波</span></div></div>" +
-    '<div class="panel" style="border-top:1px solid var(--line);margin-top:18px">' + (rows.length ? rowsTable(rows, "e") : '<div class="empty">这一对在展示层没有可显示结果；可能是未测量、样本不足或不稳定，不代表无关联。</div>') + "</div>";
+  app.innerHTML = '<p class="muted"><a href="#/e/' + encodeURIComponent(e) + '">← 返回暴露</a></p>' +
+    '<div class="entity-head"><h1>' + esc(el.label) + ' <span class="muted">→</span> ' + esc(pl.label) + "</h1>" +
+    '<p class="muted">出现于 ' + k + ' 波 · 方向一致 ' + same + " / " + k + " · nominal p&lt;0.05: " + hit + " 波</p></div>" +
+    '<div class="panel" style="border-top:1px solid var(--line);margin-top:6px">' + (rows.length ? summaryTable(rows, "e") : '<div class="empty">这一对在展示层没有可显示结果；可能是未测量、样本不足或不稳定，不代表无关联。</div>') + "</div>";
 }
 
 /* ---------- 暴露组 ---------- */
 function groupsPage() {
   const gs = Object.entries(state.index.groups || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.n_concepts - a.n_concepts);
-  return '<div class="hero"><h1>按暴露组浏览</h1><p>先选择一个暴露组，再选择组内暴露查看结果。</p></div>' +
+  return '<div class="hero"><h1>按暴露组浏览</h1><p class="lead">先选择一个暴露组，再选择组内暴露查看结果。</p></div>' +
     '<div class="select-list">' + gs.map((g) => '<a class="select-item" href="#/group/' + encodeURIComponent(g.id) + '"><span>' + esc(g.group_zh || g.id) + '</span><span class="code">' + g.n_concepts + " 个概念</span></a>").join("") + "</div>";
 }
-
 function groupPage(name) {
   const items = Object.entries(state.index.exposures).filter(([, v]) => v.group === name).map(([id, v]) => ({ id, ...v })).sort((a, b) => String(a.label_zh || a.label).localeCompare(String(b.label_zh || b.label), "zh"));
   const label = items.length ? items[0].group_zh || name : name;
-  return '<p class="muted"><a href="#/groups">← 返回暴露组</a> · 暴露组</p>' +
-    '<div class="hero" style="padding-top:8px"><h1>' + esc(label) + "</h1><p>" + items.length + " 个暴露概念；选择其中一个查看关联结果。</p></div>" +
+  return '<p class="muted"><a href="#/groups">← 按暴露组浏览</a></p>' +
+    '<div class="hero" style="padding-top:6px"><h1>' + esc(label) + "</h1><p>" + items.length + " 个暴露概念；选择其中一个查看关联结果。</p></div>" +
     '<div class="select-list">' + items.map((x) => '<a class="select-item" href="#/e/' + encodeURIComponent(x.id) + '"><span>' + esc(x.label_zh || x.label) + '</span><span class="code">' + esc((x.code || []).slice(0, 2).join(", ")) + "</span></a>").join("") + "</div>";
 }
 
-/* ---------- 目录 ---------- */
-function catalogPage(kind) {
-  const list = Object.entries(metaOf(kind)).map(([id, v]) => ({ id, ...v, label: v.label_zh || v.label || id })).sort((a, b) => String(a.label).localeCompare(String(b.label), "zh"));
-  return '<div class="hero"><h1>' + (kind === "e" ? "E 目录：暴露" : "P 目录：结局") + '</h1><p>变量概念目录（' + list.length + " 个）。选择概念进入其关联结果页。</p></div>" +
-    '<div class="select-list">' + list.map((x) => '<a class="select-item" href="#/' + kind + "/" + encodeURIComponent(x.id) + '"><span>' + esc(x.label) + '</span><span class="code">' + esc((x.code || []).slice(0, 2).join(", ")) + "</span></a>").join("") + "</div>";
+/* ---------- 目录（ID / 类别 / 描述） ---------- */
+function catalogPage(kind, page) {
+  return '<div class="hero"><h1>' + (kind === "e" ? "暴露目录" : "结局目录") + '</h1><p class="lead">按 ID、类别或名称查找；点击行进入结果页。</p></div>' +
+    '<div class="search"><input id="catfilter" placeholder="搜索 ID、类别或描述"></div><div id="cattable"></div>';
+}
+function renderCatalog(kind, page) {
+  const list = Object.entries(metaOf(kind)).map(([id, v]) => ({
+    id, label: v.label_zh || v.label || id,
+    cat: kind === "e" ? (v.group_zh || v.group || "未分类") : ((v.modules || []).join(" / ") || "—"),
+    code: (v.code || []).slice(0, 1).join(""),
+  })).sort((a, b) => String(a.label).localeCompare(String(b.label), "zh"));
+  const q = (document.getElementById("catfilter").value || "").trim().toLowerCase();
+  const filtered = list.filter((x) => !q || x.id.toLowerCase().includes(q) || x.label.toLowerCase().includes(q) || x.cat.toLowerCase().includes(q) || x.code.toLowerCase().includes(q));
+  const per = 50;
+  const maxPage = Math.max(0, Math.ceil(filtered.length / per) - 1);
+  const p = Math.min(maxPage, page || 0);
+  const slice = filtered.slice(p * per, (p + 1) * per);
+  document.getElementById("cattable").innerHTML =
+    "<table>" + tableHead([{ t: "ID" }, { t: "类别" }, { t: "描述" }]) +
+    "<tbody>" + slice.map((x) => '<tr><td>' + esc(x.code || x.id) + '</td><td>' + esc(x.cat) + '</td><td><a href="#/' + kind + "/" + encodeURIComponent(x.id) + '">' + esc(x.label) + "</a></td></tr>").join("") + "</tbody></table>" +
+    '<div class="pager"><button ' + (p === 0 ? "disabled" : "") + ' data-p="' + (p - 1) + '">上一页</button><span class="muted">' + (filtered.length ? p * per + 1 : 0) + "–" + Math.min((p + 1) * per, filtered.length) + " / " + filtered.length + ' 行</span><button ' + ((p + 1) * per >= filtered.length ? "disabled" : "") + ' data-p="' + (p + 1) + '">下一页</button></div>';
+  document.querySelectorAll(".pager button").forEach((b) => (b.onclick = () => renderCatalog(kind, Number(b.dataset.p))));
 }
 
 /* ---------- 方法 ---------- */
@@ -341,7 +385,7 @@ function methodsPage() {
     "<dt>模型</dt><dd>M0：仅截距；M1：年龄 + 年龄² + 性别 + 教育 + 城乡/地区；M2 未运行。</dd>" +
     "<dt>权重</dt><dd>按结局模块选择（interview / blood / anthropometry / covid）；配对继承结局模块权重；not_measured 即阻断。</dd>" +
     "<dt>多重检验</dt><dd>每个 wave×module×model family 内 BY + Bonferroni；q 是 family 内校正，不是全局 FDR。</dd>" +
-    '<dt>序数分数</dt><dd>ADL、IADL、情绪、自评健康等 1–k 有序量表按序数分数（线性模型）估计，标记为 <span class="tag ord">序数分数</span>。</dd>' +
+    '<dt>序数分数</dt><dd>ADL、IADL、情绪、自评健康等 1–k 有序量表按序数分数（线性模型）估计，标记为 <span class="tag ord">序数</span>。</dd>' +
     "<dt>展示门槛</dt><dd>n ≥ 100、design df &gt; 5、PSU ≥ 30、稳定性检查通过；未通过的行不展示。</dd>" +
     "<dt>不能写的</dt><dd>关联不是因果；q 不是全局 FDR；跨波方向一致性不是复现率。</dd></dl></div>";
 }
@@ -360,13 +404,11 @@ async function route() {
     if (parts.length === 0) {
       app.innerHTML = aboutPage();
     } else if (parts[0] === "p" && parts.length === 1) {
-      app.innerHTML = selectorPage("p");
-      document.getElementById("sel").oninput = () => renderSelector("p");
-      renderSelector("p");
+      app.innerHTML = selectorPage("p"); fillSelector("p", "");
+      document.getElementById("selfilter").oninput = (e) => fillSelector("p", e.target.value.trim().toLowerCase());
     } else if (parts[0] === "e" && parts.length === 1) {
-      app.innerHTML = selectorPage("e");
-      document.getElementById("sel").oninput = () => renderSelector("e");
-      renderSelector("e");
+      app.innerHTML = selectorPage("e"); fillSelector("e", "");
+      document.getElementById("selfilter").oninput = (e) => fillSelector("e", e.target.value.trim().toLowerCase());
     } else if ((parts[0] === "p" || parts[0] === "e") && parts.length >= 2) {
       await entityPage(parts[0], decodeURIComponent(parts[1]), query.get("tab"));
     } else if (parts[0] === "pair") {
@@ -376,7 +418,10 @@ async function route() {
     } else if (parts[0] === "group") {
       app.innerHTML = groupPage(decodeURIComponent(parts[1] || ""));
     } else if (parts[0] === "catalog") {
-      app.innerHTML = catalogPage(parts[1] === "p" ? "p" : "e");
+      app.innerHTML = catalogPage(parts[1] === "p" ? "p" : "e", 0);
+      const kind = parts[1] === "p" ? "p" : "e";
+      document.getElementById("catfilter").oninput = () => renderCatalog(kind, 0);
+      renderCatalog(kind, 0);
     } else if (parts[0] === "methods") {
       app.innerHTML = methodsPage();
     } else {

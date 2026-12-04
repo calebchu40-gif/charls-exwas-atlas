@@ -68,3 +68,19 @@ tr:hover td{background:#fbfcfc}
 .footer{border-top:1px solid var(--line);margin-top:46px;padding:18px 0 34px;color:var(--sub);font-size:13px}
 .footer p{margin:4px 0}
 @media(max-width:760px){.topbar-inner{height:auto;flex-direction:column;align-items:flex-start;gap:0;padding:10px 0}.nav a{padding:10px 0}.hero h1{font-size:24px}.stat{border-right:none;border-bottom:1px solid var(--line)}}
+
+/* NHANES-style additions */
+.lead{font-size:16px;color:#3c4a53;max-width:860px}
+.about-grid{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center;margin:30px 0}
+.schematic svg{width:100%;height:auto;display:block}
+.about-links{margin-top:8px}
+.browse-layout{display:grid;grid-template-columns:330px 1fr;gap:26px;align-items:start;margin:24px 0}
+.browse-side{border:1px solid var(--line);border-radius:4px;padding:12px;background:#fff}
+.side-title{font-weight:600;font-size:14px;margin:0 0 8px;color:#333}
+.sel-select{width:100%;border:1px solid var(--line);border-radius:3px;font-size:13.5px;padding:2px;min-height:340px}
+.sel-filter{width:100%;margin-top:8px;padding:7px 9px;border:1px solid var(--line);border-radius:3px;font-size:13.5px}
+.browse-main{min-height:320px;border:1px solid var(--line);border-radius:4px;padding:18px}
+.entity-head h1{margin:6px 0 2px;font-size:28px}
+.entity-head .cat{color:var(--sub);font-size:14px;margin:0 0 6px}
+@media(max-width:900px){.browse-layout{grid-template-columns:1fr}.about-grid{grid-template-columns:1fr}.sel-select{min-height:200px}}
+
