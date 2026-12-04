@@ -126,7 +126,7 @@ function tabsFor(kind) {
     ["r2", "R²"], ["sens", "规格敏感性"],
   ];
   return [
-    ["effect", "效应量"], ["scatter", "-log(P) vs 效应量"], ["hist", "效应量直方图"],
+    ["scatter", "-log(P) vs 效应量"], ["hist", "效应量直方图"], ["effect", "效应量"],
     ["r2", "R²"], ["sens", "规格敏感性"],
   ];
 }
