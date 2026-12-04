@@ -84,3 +84,11 @@ tr:hover td{background:#fbfcfc}
 .entity-head .cat{color:var(--sub);font-size:14px;margin:0 0 6px}
 @media(max-width:900px){.browse-layout{grid-template-columns:1fr}.about-grid{grid-template-columns:1fr}.sel-select{min-height:200px}}
 
+/* year selector */
+.year-tabs{align-items:center;gap:4px;border-bottom:none;margin:14px 0 0}
+.year-label{font-size:13px;color:var(--sub);margin-right:8px}
+.year-tabs .tab{border:1px solid var(--line);border-radius:999px;padding:4px 14px;margin:0 2px 6px 0;background:#fff}
+.year-tabs .tab.active{background:var(--accent);border-color:var(--accent);color:#fff;margin-bottom:6px}
+.wavechip{font:inherit;color:inherit}
+button.wavechip:hover{border-color:#9aa7ae}
+

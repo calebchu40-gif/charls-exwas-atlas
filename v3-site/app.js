@@ -199,7 +199,7 @@ function scatterEffect(rows) {
     const sig = r.q !== null && r.q < 0.05;
     return '<circle cx="' + sx(r.b).toFixed(1) + '" cy="' + sy(y).toFixed(1) + '" r="' + (sig ? 3.4 : 2.2) + '" fill="' + (WAVE_COLORS[r.w] || "#888") + '" opacity="' + (sig ? 0.9 : 0.4) + '"><title>' + esc(labelOf("e", r.e).label) + " / " + esc(labelOf("p", r.p).label) + " · " + r.w + " · " + esc(effectText(r)) + " · p=" + fmtP(r.pv) + "</title></circle>";
   }).join("");
-  const legend = Object.entries(WAVE_COLORS).map(([w, c]) => '<span class="chip" style="border-left:4px solid ' + c + '">' + w + "</span>").join("");
+  const legend = Object.entries(WAVE_COLORS).map(([w, c]) => '<button class="chip wavechip" data-wave="' + w + '" style="border-left:4px solid ' + c + ';cursor:pointer">' + w + "</button>").join("");
   return '<div class="chips">' + legend + '<span class="chip">共 ' + nf.format(pts.length) + " 个 M1 结果</span></div>" +
     '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' +
     '<line x1="' + pad + '" y1="' + (H - pad) + '" x2="' + (W - pad) + '" y2="' + (H - pad) + '" stroke="#999"/>' +
@@ -305,12 +305,11 @@ function globePanel(rows, kind) {
     return '<line x1="' + cx + '" y1="' + cy + '" x2="' + n.x.toFixed(1) + '" y2="' + n.y.toFixed(1) + '" stroke="' + (n.dir > 0 ? "#c0392b" : "#2e6da4") + '" stroke-width="' + w.toFixed(1) + '" opacity="0.55"><title>' + esc(n.label) + " · " + (n.dir > 0 ? "正向" : "负向") + " · −log10(P)=" + n.score.toFixed(1) + "</title></line>";
   }).join("");
   const circles = nodes.map((n) => '<circle cx="' + n.x.toFixed(1) + '" cy="' + n.y.toFixed(1) + '" r="' + (5 + Math.min(7, n.score / 4)).toFixed(1) + '" fill="' + colorOf(n) + '" opacity="0.9"><title>' + esc(n.label) + " · " + esc(n.group) + " · −log10(P)=" + n.score.toFixed(1) + " · " + (n.dir > 0 ? "正向" : "负向") + "</title></circle>").join("");
-  const labels = nodes.slice(0, 16).map((n) => '<text x="' + n.x.toFixed(1) + '" y="' + (n.y + (n.y < cy ? -10 : 16)).toFixed(1) + '" text-anchor="middle" font-size="10.5" fill="#333">' + esc(n.label.length > 16 ? n.label.slice(0, 15) + "…" : n.label) + "</text>").join("");
   const legend = kind === "p"
     ? groups.map((g, i) => '<span class="chip" style="border-left:4px solid ' + GROUP_COLORS[i % GROUP_COLORS.length] + '">' + esc(g) + "</span>").join("")
     : [...new Set(nodes.map((n) => n.group))].map((g) => '<span class="chip" style="border-left:4px solid ' + (MODULE_COLORS[g] || "#777") + '">' + esc(g) + "</span>").join("");
   return '<div class="chips">' + legend + '<span class="chip" style="border-left:4px solid #c0392b">正向</span><span class="chip" style="border-left:4px solid #2e6da4">负向</span></div>' +
-    '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' + edges + circles + labels +
+    '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' + edges + circles +
     '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="#1a1a1a"/><text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" font-size="12" fill="#1a1a1a">' + esc(labelOf(kind, state.currentId).label) + "</text></svg>";
 }
 
@@ -347,6 +346,13 @@ function renderPanel(rows, kind) {
     draw();
   } else if (state.tab === "scatter") {
     panel.innerHTML = scatterEffect(view);
+    panel.querySelectorAll(".wavechip").forEach((b) => {
+      b.onclick = () => {
+        state.wave = b.dataset.wave;
+        document.querySelectorAll("#yeartabs .tab").forEach((x) => x.classList.toggle("active", x.dataset.wave === state.wave));
+        renderPanel(rows, kind);
+      };
+    });
   } else if (state.tab === "group") {
     panel.innerHTML = scatterGroup(view);
   } else if (state.tab === "hist") {
@@ -377,6 +383,7 @@ async function entityPage(kind, id, tab, wave) {
     <p class="muted">变量码 ${esc((meta.code || []).slice(0, 3).join(", ") || "—")} · 波次 ${esc((meta.waves || []).join(" / "))} · ${nf.format(rows.length)} 行结果</p>
   </div>
   <div class="tabs year-tabs" id="yeartabs">
+    <span class="year-label">年份</span>
     <button class="tab ${state.wave === "all" ? "active" : ""}" data-wave="all">总览</button>
     ${waves.map((w) => '<button class="tab ' + (state.wave === w ? "active" : "") + '" data-wave="' + w + '">' + w + "</button>").join("")}
   </div>
@@ -438,14 +445,15 @@ function renderCatalog(kind, page) {
   const p = Math.min(maxPage, page || 0);
   const slice = filtered.slice(p * per, (p + 1) * per);
   document.getElementById("cattable").innerHTML =
-    "<table>" + tableHead([{ t: "ID" }, { t: "类别" }, { t: "描述" }]) +
-    "<tbody>" + slice.map((x) => '<tr><td>' + esc(x.code || x.id) + '</td><td>' + esc(x.cat) + '</td><td><a href="#/' + kind + "/" + encodeURIComponent(x.id) + '">' + esc(x.label) + "</a></td></tr>").join("") + "</tbody></table>" +
+    "<table>" + tableHead([{ t: "描述" }, { t: "ID" }, { t: "类别" }]) +
+    "<tbody>" + slice.map((x) => '<tr><td><a href="#/' + kind + "/" + encodeURIComponent(x.id) + '">' + esc(x.label) + "</a></td><td>" + esc(x.code || x.id) + "</td><td>" + esc(x.cat) + "</td></tr>").join("") + "</tbody></table>" +
     '<div class="pager"><button ' + (p === 0 ? "disabled" : "") + ' data-p="' + (p - 1) + '">上一页</button><span class="muted">' + (filtered.length ? p * per + 1 : 0) + "–" + Math.min((p + 1) * per, filtered.length) + " / " + filtered.length + ' 行</span><button ' + ((p + 1) * per >= filtered.length ? "disabled" : "") + ' data-p="' + (p + 1) + '">下一页</button></div>';
   document.querySelectorAll(".pager button").forEach((b) => (b.onclick = () => renderCatalog(kind, Number(b.dataset.p))));
 }
 
 /* ---------- 更多资源 ---------- */
 function morePage() {
+  const MOD_ZH = { interview: "问卷/访谈", blood: "血液", anthropometry: "体测", hcap_cognition: "HCAP 认知", hcap: "HCAP 认知", covid: "COVID-19" };
   const modCount = {};
   for (const v of Object.values(state.index.exposures)) for (const m of v.modules || []) modCount[m] = (modCount[m] || 0) + 1;
   const rows = Object.entries(modCount).sort((a, b) => b[1] - a[1]);
@@ -454,10 +462,12 @@ function morePage() {
     '<a class="entry" href="https://charls.pku.edu.cn/" target="_blank" rel="noopener"><b>CHARLS 官网</b><span>中国健康与养老追踪调查官方数据、问卷、Codebook 与使用协议。</span></a>' +
     '<a class="entry" href="https://github.com/calebchu40-gif/charls-exwas-atlas" target="_blank" rel="noopener"><b>GitHub 仓库</b><span>站点源码、分析代码、方法文档与发布流程。</span></a>' +
     "</div>" +
-    '<div class="card"><h2>数据覆盖</h2><p class="muted">本图谱覆盖 CHARLS 2011 / 2013 / 2015 / 2018 / 2020 五个波次；按暴露模块统计的概念数如下。</p>' +
-    "<table>" + tableHead([{ t: "模块" }, { t: "暴露概念数", num: true }]) + "<tbody>" +
-    rows.map(([m, n]) => "<tr><td>" + esc(m) + '</td><td class="num">' + nf.format(n) + "</td></tr>").join("") + "</tbody></table>" +
-    '<p class="muted">结局覆盖 180 个概念，来自 interview / blood / anthropometry / covid / HCAP 模块。</p></div>';
+    '<div class="card"><h2>数据覆盖</h2><p class="muted">本图谱覆盖 CHARLS 2011 / 2013 / 2015 / 2018 / 2020 五个波次，按五个结局模块组织：问卷/访谈、血液、体测、HCAP 认知、COVID-19。同一暴露概念可能同时属于多个模块，因此下表是“概念-模块归属数”；去重后共 781 个暴露概念。</p>' +
+    "<table>" + tableHead([{ t: "模块" }, { t: "概念-模块归属数", num: true }]) + "<tbody>" +
+    rows.map(([m, n]) => "<tr><td>" + esc(MOD_ZH[m] || m) + '</td><td class="num">' + nf.format(n) + "</td></tr>").join("") +
+    '<tr><td><b>去重后</b></td><td class="num"><b>' + nf.format(Object.keys(state.index.exposures).length) + "</b></td></tr>" +
+    "</tbody></table>" +
+    '<p class="muted">结局覆盖 180 个概念，来自同一组五个模块。</p></div>';
 }
 
 /* ---------- 方法 ---------- */
