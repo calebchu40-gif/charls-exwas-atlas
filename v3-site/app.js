@@ -123,11 +123,11 @@ function fillSelector(kind, q) {
 function tabsFor(kind) {
   if (kind === "p") return [
     ["group", "-log(P) vs 暴露组"], ["effect", "效应量"], ["scatter", "-log(P) vs 效应量"],
-    ["r2", "R²"], ["sens", "规格敏感性"],
+    ["r2", "R²"], ["globe", "Globe"], ["sens", "规格敏感性"],
   ];
   return [
     ["scatter", "-log(P) vs 效应量"], ["hist", "效应量直方图"], ["effect", "效应量"],
-    ["r2", "R²"], ["sens", "规格敏感性"],
+    ["r2", "R²"], ["globe", "Globe"], ["sens", "规格敏感性"],
   ];
 }
 
@@ -254,9 +254,69 @@ function histPanel(rows) {
     bars + "</svg><p class=\"muted\">展示该暴露全部 M1 结果的效应量分布。</p>";
 }
 
-function r2Panel() {
-  return '<div class="card" style="border:none;padding:0"><h3>R²</h3>' +
-    '<p class="muted">本轮 v3 尚未计算增量 R²，因此该板块暂不提供数值。v2 的 R² 仅覆盖 12,702 行、且公开层 withheld；在重算并复核前不展示。</p></div>';
+function r2Panel(rows, kind) {
+  const other = kind === "e" ? "p" : "e";
+  const pts = rows.filter((r) => r.mo === "M1" && r.r2 !== null && r.r2 !== undefined && r.pv !== null && r.pv > 0);
+  if (!pts.length) {
+    return '<div class="empty">暂无可用的 R² 数值（本轮 v3 部分模型未写入 R²）。</div>';
+  }
+  const vals = pts.map((r) => r.r2).sort((a, b) => a - b);
+  const med = vals.length ? vals[Math.floor(vals.length / 2)] : null;
+  const top = [...pts].sort((a, b) => (b.r2 || 0) - (a.r2 || 0)).slice(0, 40);
+  return '<div class="chips"><span class="chip">可计算 R² 的 M1 结果 ' + nf.format(pts.length) + " 行</span><span class=\"chip\">中位 R² " + (med === null ? "—" : fmtNum(med, 4)) + "</span></div>" +
+    '<p class="muted">这里展示的是<b>模型 R²（full-model）</b>：M1 在其完整案例样本上的加权拟合 R²（连续结局为加权 Gaussian R²，二分类为加权 McFadden 伪 R²）。'
+    + '它<b>不是</b>“暴露可解释的增量 R²”；增量 R² 需要在同一样本上重拟合 M0/M1，本轮 v3 尚未计算。</p>' +
+    "<table>" + tableHead([{ t: kindName(other) }, { t: "R²", num: true }, { t: "调整 R²", num: true }, { t: "−log10(P)", num: true }, { t: "q", num: true }, { t: "n", num: true }]) +
+    "<tbody>" + top.map((r) => {
+      const neglog = r.pv > 0 ? (-Math.log10(r.pv)).toFixed(1) : "—";
+      return "<tr><td>" + esc(labelOf(other, r[other]).label) + "</td>" +
+        '<td class="num">' + fmtNum(r.r2, 4) + '</td><td class="num">' + fmtNum(r.r2a, 4) + '</td>' +
+        '<td class="num">' + neglog + '</td><td class="num">' + (r.q === null ? "—" : fmtP(r.q)) + '</td>' +
+        '<td class="num">' + (r.n === null ? "—" : nf.format(r.n)) + "</td></tr>";
+    }).join("") + "</tbody></table>";
+}
+
+const MODULE_COLORS = { interview: "#1f77b4", blood: "#d62728", anthropometry: "#2ca02c", covid: "#ff7f0e", hcap_cognition: "#9467bd" };
+const GROUP_COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#7f7f7f", "#bcbd22"];
+
+function globePanel(rows, kind) {
+  const other = kind === "e" ? "p" : "e";
+  const by = new Map();
+  for (const r of rows) {
+    if (r.mo !== "M1" || r.b === null || r.pv === null || r.pv <= 0) continue;
+    const id = r[other];
+    const score = Math.min(30, -Math.log10(r.pv));
+    if (!by.has(id)) by.set(id, { id, score, dir: Math.sign(r.b) || 1, n: 0, group: "" });
+    const cur = by.get(id);
+    if (score > cur.score) { cur.score = score; cur.dir = Math.sign(r.b) || 1; }
+    cur.n += 1;
+  }
+  const nodes = [...by.values()].sort((a, b) => b.score - a.score).slice(0, 36);
+  if (!nodes.length) return '<div class="empty">没有可绘制的关联</div>';
+  for (const n of nodes) {
+    const meta = labelOf(other, n.id);
+    n.label = meta.label;
+    n.group = kind === "p" ? (meta.group_zh || meta.group || "未分类") : ((meta.modules || [])[0] || "—");
+  }
+  const W = 900, H = 560, cx = W / 2, cy = H / 2, R = 200;
+  const groups = [...new Set(nodes.map((n) => n.group))];
+  const colorOf = (n) => (kind === "p" ? GROUP_COLORS[groups.indexOf(n.group) % GROUP_COLORS.length] : (MODULE_COLORS[n.group] || "#777"));
+  const edges = nodes.map((n, i) => {
+    const a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
+    n.x = cx + Math.cos(a) * R;
+    n.y = cy + Math.sin(a) * R;
+    const w = Math.max(0.6, Math.min(4, n.score / 6));
+    return '<line x1="' + cx + '" y1="' + cy + '" x2="' + n.x.toFixed(1) + '" y2="' + n.y.toFixed(1) + '" stroke="' + (n.dir > 0 ? "#c0392b" : "#2e6da4") + '" stroke-width="' + w.toFixed(1) + '" opacity="0.55"><title>' + esc(n.label) + " · " + (n.dir > 0 ? "正向" : "负向") + " · −log10(P)=" + n.score.toFixed(1) + "</title></line>";
+  }).join("");
+  const circles = nodes.map((n) => '<circle cx="' + n.x.toFixed(1) + '" cy="' + n.y.toFixed(1) + '" r="' + (5 + Math.min(7, n.score / 4)).toFixed(1) + '" fill="' + colorOf(n) + '" opacity="0.9"><title>' + esc(n.label) + " · " + esc(n.group) + " · −log10(P)=" + n.score.toFixed(1) + " · " + (n.dir > 0 ? "正向" : "负向") + "</title></circle>").join("");
+  const labels = nodes.slice(0, 16).map((n) => '<text x="' + n.x.toFixed(1) + '" y="' + (n.y + (n.y < cy ? -10 : 16)).toFixed(1) + '" text-anchor="middle" font-size="10.5" fill="#333">' + esc(n.label.length > 16 ? n.label.slice(0, 15) + "…" : n.label) + "</text>").join("");
+  const legend = kind === "p"
+    ? groups.map((g, i) => '<span class="chip" style="border-left:4px solid ' + GROUP_COLORS[i % GROUP_COLORS.length] + '">' + esc(g) + "</span>").join("")
+    : [...new Set(nodes.map((n) => n.group))].map((g) => '<span class="chip" style="border-left:4px solid ' + (MODULE_COLORS[g] || "#777") + '">' + esc(g) + "</span>").join("");
+  return '<div class="chips">' + legend + '<span class="chip" style="border-left:4px solid #c0392b">正向</span><span class="chip" style="border-left:4px solid #2e6da4">负向</span></div>' +
+    '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' + edges + circles + labels +
+    '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="#1a1a1a"/><text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" font-size="12" fill="#1a1a1a">' + esc(labelOf(kind, state.currentId).label) + "</text></svg>" +
+    '<p class="muted">中心为当前' + kindName(kind) + "，周围为 −log10(P) 最大的 " + nodes.length + " 个配对；颜色表示" + (kind === "p" ? "暴露组" : "结局模块") + "，线色红=正向、蓝=负向，线宽随 −log10(P) 增大。悬停查看具体配对。</p>";
 }
 
 function sensPanel(rows, kind) {
@@ -296,7 +356,9 @@ function renderPanel(rows, kind) {
   } else if (state.tab === "hist") {
     panel.innerHTML = histPanel(rows);
   } else if (state.tab === "r2") {
-    panel.innerHTML = r2Panel();
+    panel.innerHTML = r2Panel(rows, kind);
+  } else if (state.tab === "globe") {
+    panel.innerHTML = globePanel(rows, kind);
   } else {
     panel.innerHTML = sensPanel(rows, kind);
   }
@@ -377,6 +439,28 @@ function renderCatalog(kind, page) {
   document.querySelectorAll(".pager button").forEach((b) => (b.onclick = () => renderCatalog(kind, Number(b.dataset.p))));
 }
 
+/* ---------- 更多资源 ---------- */
+function morePage() {
+  const modCount = {};
+  for (const v of Object.values(state.index.exposures)) for (const m of v.modules || []) modCount[m] = (modCount[m] || 0) + 1;
+  const rows = Object.entries(modCount).sort((a, b) => b[1] - a[1]);
+  return '<div class="hero"><h1>更多 CHARLS 资源</h1><p class="lead">本页汇总与 CHARLS 暴露组-表型组图谱相关的站点、数据与方法入口。</p></div>' +
+    '<div class="cards3">' +
+    '<a class="entry" href="https://calebchu40-gif.github.io/charls-exwas-atlas/" target="_blank" rel="noopener"><b>v1 旧版图谱</b><span>840 主家族 + 全扫描 113,201 条旧结果；保留作为历史层。</span></a>' +
+    '<a class="entry" href="https://charls.pku.edu.cn/" target="_blank" rel="noopener"><b>CHARLS 官网</b><span>中国健康与养老追踪调查官方数据、问卷、Codebook 与使用协议。</span></a>' +
+    '<a class="entry" href="https://github.com/calebchu40-gif/charls-exwas-atlas" target="_blank" rel="noopener"><b>GitHub 仓库</b><span>站点源码、分析代码、方法文档与发布流程。</span></a>' +
+    "</div>" +
+    '<div class="card"><h2>数据覆盖</h2><p class="muted">本图谱覆盖 CHARLS 2011 / 2013 / 2015 / 2018 / 2020 五个波次；按暴露模块统计的概念数如下。</p>' +
+    "<table>" + tableHead([{ t: "模块" }, { t: "暴露概念数", num: true }]) + "<tbody>" +
+    rows.map(([m, n]) => "<tr><td>" + esc(m) + '</td><td class="num">' + nf.format(n) + "</td></tr>").join("") + "</tbody></table>" +
+    '<p class="muted">结局覆盖 180 个概念，来自 interview / blood / anthropometry / covid / HCAP 模块；2018 HCAP 为 60+ 子样本，权重为近似。</p></div>' +
+    '<div class="card"><h2>相关说明</h2><ul class="muted" style="margin:0;padding-left:18px">' +
+    "<li>v3 与 v1 是两套独立结果，数字不可相加或混用。</li>" +
+    "<li>公开层只含聚合结果，不含个体记录；7 个概念因标签待核已 withhold。</li>" +
+    "<li>R² 板块目前展示模型 R²（full-model）；增量 R² 尚未重算。</li>" +
+    "<li>方法与限制见 <a href=\"#/methods\">方法与数据</a>。</li></ul></div>";
+}
+
 /* ---------- 方法 ---------- */
 function methodsPage() {
   return '<div class="hero"><h1>方法与数据</h1></div><div class="card"><dl class="kv">' +
@@ -398,7 +482,7 @@ async function route() {
   const hashParts = hash.split("?");
   const query = new URLSearchParams(hashParts[1] || "");
   const parts = hashParts[0].split("/").filter(Boolean);
-  const navMap = { p: "phenotype", e: "exposure", groups: "groups", group: "groups", catalog: "catalog", methods: "about" };
+  const navMap = { p: "phenotype", e: "exposure", groups: "groups", group: "groups", catalog: "catalog", methods: "about", more: "more" };
   setNav(navMap[parts[0]] || "about");
   try {
     if (parts.length === 0) {
@@ -424,6 +508,8 @@ async function route() {
       renderCatalog(kind, 0);
     } else if (parts[0] === "methods") {
       app.innerHTML = methodsPage();
+    } else if (parts[0] === "more") {
+      app.innerHTML = morePage();
     } else {
       app.innerHTML = '<div class="empty">页面不存在，<a href="#/">回到首页</a></div>';
     }
