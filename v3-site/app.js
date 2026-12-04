@@ -199,7 +199,8 @@ function scatterEffect(rows) {
     const sig = r.q !== null && r.q < 0.05;
     return '<circle cx="' + sx(r.b).toFixed(1) + '" cy="' + sy(y).toFixed(1) + '" r="' + (sig ? 3.4 : 2.2) + '" fill="' + (WAVE_COLORS[r.w] || "#888") + '" opacity="' + (sig ? 0.9 : 0.4) + '"><title>' + esc(labelOf("e", r.e).label) + " / " + esc(labelOf("p", r.p).label) + " · " + r.w + " · " + esc(effectText(r)) + " · p=" + fmtP(r.pv) + "</title></circle>";
   }).join("");
-  const legend = Object.entries(WAVE_COLORS).map(([w, c]) => '<button class="chip wavechip" data-wave="' + w + '" style="border-left:4px solid ' + c + ';cursor:pointer">' + w + "</button>").join("");
+  const presentWaves = [...new Set(pts.map((r) => r.w))].sort();
+  const legend = presentWaves.length > 1 ? presentWaves.map((w) => '<button class="chip wavechip" data-wave="' + w + '" style="border-left:4px solid ' + (WAVE_COLORS[w] || "#888") + ';cursor:pointer">' + w + "</button>").join("") : "";
   return '<div class="chips">' + legend + '<span class="chip">共 ' + nf.format(pts.length) + " 个 M1 结果</span></div>" +
     '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' +
     '<line x1="' + pad + '" y1="' + (H - pad) + '" x2="' + (W - pad) + '" y2="' + (H - pad) + '" stroke="#999"/>' +
@@ -272,8 +273,8 @@ function r2Panel(rows, kind) {
     }).join("") + "</tbody></table>";
 }
 
-const MODULE_COLORS = { interview: "#1f77b4", blood: "#d62728", anthropometry: "#2ca02c", covid: "#ff7f0e", hcap_cognition: "#9467bd" };
-const GROUP_COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#7f7f7f", "#bcbd22"];
+const MODULE_COLORS = { interview: "#2ca02c", blood: "#9467bd", anthropometry: "#ff7f0e", covid: "#17becf", hcap_cognition: "#8c564b" };
+const GROUP_COLORS = ["#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#bcbd22", "#e377c2", "#7f7f7f", "#1f9e89"];
 
 function globePanel(rows, kind) {
   const other = kind === "e" ? "p" : "e";
@@ -308,9 +309,14 @@ function globePanel(rows, kind) {
   const legend = kind === "p"
     ? groups.map((g, i) => '<span class="chip" style="border-left:4px solid ' + GROUP_COLORS[i % GROUP_COLORS.length] + '">' + esc(g) + "</span>").join("")
     : [...new Set(nodes.map((n) => n.group))].map((g) => '<span class="chip" style="border-left:4px solid ' + (MODULE_COLORS[g] || "#777") + '">' + esc(g) + "</span>").join("");
-  return '<div class="chips">' + legend + '<span class="chip" style="border-left:4px solid #c0392b">正向</span><span class="chip" style="border-left:4px solid #2e6da4">负向</span></div>' +
+  const centerLabel = labelOf(kind, state.currentId).label;
+  const topRows = nodes.slice(0, 10).map((n) => '<tr><td>' + esc(n.label) + "</td><td>" + esc(n.group) + "</td><td>" + (n.dir > 0 ? "正向" : "负向") + '</td><td class="num">' + n.score.toFixed(1) + "</td></tr>").join("");
+  return '<p class="muted">Globe：以「' + esc(centerLabel) + '」为中心，连线指向与其关联最强的 ' + nodes.length + " 个配对；节点颜色表示" + (kind === "p" ? "暴露组" : "结局模块") + "，连线红=正向、蓝=负向，线越粗越显著。鼠标悬停可看名称。</p>" +
+    '<div class="chips">' + legend + '<span class="chip" style="border-left:4px solid #c0392b">连线：正向</span><span class="chip" style="border-left:4px solid #2e6da4">连线：负向</span></div>' +
     '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' + edges + circles +
-    '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="#1a1a1a"/><text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" font-size="12" fill="#1a1a1a">' + esc(labelOf(kind, state.currentId).label) + "</text></svg>";
+    '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="#1a1a1a"/><text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" font-size="12" fill="#1a1a1a">' + esc(centerLabel) + "</text></svg>" +
+    "<table>" + tableHead([{ t: "配对" }, { t: kind === "p" ? "暴露组" : "模块" }, { t: "方向" }, { t: "−log10(P)", num: true }]) +
+    "<tbody>" + topRows + "</tbody></table>";
 }
 
 function sensPanel(rows, kind) {
@@ -382,11 +388,7 @@ async function entityPage(kind, id, tab, wave) {
     <p class="cat">Category: ${esc(kind === "e" ? (meta.group_zh || meta.group || "未分类") : ((meta.modules || []).join(" / ") || "—"))}</p>
     <p class="muted">变量码 ${esc((meta.code || []).slice(0, 3).join(", ") || "—")} · 波次 ${esc((meta.waves || []).join(" / "))} · ${nf.format(rows.length)} 行结果</p>
   </div>
-  <div class="tabs year-tabs" id="yeartabs">
-    <span class="year-label">年份</span>
-    <button class="tab ${state.wave === "all" ? "active" : ""}" data-wave="all">总览</button>
-    ${waves.map((w) => '<button class="tab ' + (state.wave === w ? "active" : "") + '" data-wave="' + w + '">' + w + "</button>").join("")}
-  </div>
+  ${waves.length > 1 ? '<div class="tabs year-tabs" id="yeartabs"><span class="year-label">年份</span><button class="tab ' + (state.wave === "all" ? "active" : "") + '" data-wave="all">总览</button>' + waves.map((w) => '<button class="tab ' + (state.wave === w ? "active" : "") + '" data-wave="' + w + '">' + w + "</button>").join("") + "</div>" : ""}
   <div class="tabs" id="modetabs">${tabs.map((t) => '<button class="tab ' + (state.tab === t[0] ? "active" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>").join("")}</div>
   <div id="panel" class="panel"></div>`;
   renderPanel(rows, kind);
