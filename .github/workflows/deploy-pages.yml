@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'site-prototype/dist/**'
+      - 'v3-site/**'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
@@ -30,15 +31,19 @@ jobs:
       - name: Validate static site payload
         run: python scripts/validate_public_site_payload.py site-prototype/dist
 
-      - name: Reject tabular data and archives from the public site bundle
+      - name: Reject tabular data and archives from the v1 public bundle
         run: python scripts/validate_public_site_file_boundary.py site-prototype/dist
 
-      - name: Package only browser-facing site assets
+      - name: Package browser-facing site assets
         shell: bash
         run: |
           mkdir -p _site
           cp -R site-prototype/dist/. _site/
-          rm _site/catalog.json
+          rm -f _site/catalog.json
+          if [ -d v3-site ]; then
+            mkdir -p _site/v3
+            cp -R v3-site/. _site/v3/
+          fi
 
       - name: Configure Pages
         uses: actions/configure-pages@v6
