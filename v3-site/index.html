@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CHARLS 暴露组-表型组图谱 v3</title>
-<meta name="description" content="CHARLS 2011–2020 暴露组-表型组关联图谱：按暴露、按结局或配对查询全部结果，含不显著结果；只发布聚合结果。">
+<title>CHARLS 暴露组-表型组图谱</title>
+<meta name="description" content="CHARLS 2011–2020 暴露组-表型组关联图谱：按暴露或结局浏览关联结果，只发布聚合结果。">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="topbar">
-  <div class="wrap">
+  <div class="wrap topbar-inner">
     <a class="brand" href="#/">CHARLS <span>ExWAS Atlas</span></a>
-    <nav class="nav">
-      <a href="#/" data-nav="home">首页</a>
-      <a href="#/browse" data-nav="browse">浏览</a>
-      <a href="#/catalog?type=e" data-nav="catalog">目录</a>
-      <a href="#/analysis" data-nav="analysis">分析</a>
-      <a href="#/methods" data-nav="methods">方法与数据</a>
+    <nav class="nav" id="nav">
+      <a href="#/" data-nav="about">关于</a>
+      <a href="#/p" data-nav="phenotype">按结局浏览</a>
+      <a href="#/e" data-nav="exposure">按暴露浏览</a>
+      <a href="#/groups" data-nav="groups">按暴露组</a>
+      <a href="#/catalog/e" data-nav="catalog">E 目录</a>
+      <a href="#/catalog/p" data-nav="catalog">P 目录</a>
     </nav>
   </div>
 </header>
