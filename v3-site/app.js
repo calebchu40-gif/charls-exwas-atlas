@@ -273,8 +273,8 @@ function r2Panel(rows, kind) {
     }).join("") + "</tbody></table>";
 }
 
-const MODULE_COLORS = { interview: "#2ca02c", blood: "#9467bd", anthropometry: "#ff7f0e", covid: "#17becf", hcap_cognition: "#8c564b" };
-const GROUP_COLORS = ["#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#bcbd22", "#e377c2", "#7f7f7f", "#1f9e89"];
+const MODULE_COLORS = { interview: "#d62728", blood: "#ff7f0e", anthropometry: "#2ca02c", covid: "#17becf", hcap_cognition: "#9467bd" };
+const GROUP_COLORS = ["#d62728", "#ff7f0e", "#f2c200", "#2ca02c", "#17becf", "#1f77b4", "#9467bd", "#8c564b", "#7f7f7f"];
 
 function globePanel(rows, kind) {
   const other = kind === "e" ? "p" : "e";
@@ -296,14 +296,14 @@ function globePanel(rows, kind) {
     n.group = kind === "p" ? (meta.group_zh || meta.group || "未分类") : ((meta.modules || [])[0] || "—");
   }
   const W = 900, H = 560, cx = W / 2, cy = H / 2, R = 200;
-  const groups = [...new Set(nodes.map((n) => n.group))];
+  const groups = [...new Set(nodes.map((n) => n.group))].sort((a, b) => String(a).localeCompare(String(b), "zh"));
   const colorOf = (n) => (kind === "p" ? GROUP_COLORS[groups.indexOf(n.group) % GROUP_COLORS.length] : (MODULE_COLORS[n.group] || "#777"));
   const edges = nodes.map((n, i) => {
     const a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
     n.x = cx + Math.cos(a) * R;
     n.y = cy + Math.sin(a) * R;
     const w = Math.max(0.6, Math.min(4, n.score / 6));
-    return '<line x1="' + cx + '" y1="' + cy + '" x2="' + n.x.toFixed(1) + '" y2="' + n.y.toFixed(1) + '" stroke="' + (n.dir > 0 ? "#c0392b" : "#2e6da4") + '" stroke-width="' + w.toFixed(1) + '" opacity="0.55"><title>' + esc(n.label) + " · " + (n.dir > 0 ? "正向" : "负向") + " · −log10(P)=" + n.score.toFixed(1) + "</title></line>";
+    return '<line x1="' + cx + '" y1="' + cy + '" x2="' + n.x.toFixed(1) + '" y2="' + n.y.toFixed(1) + '" stroke="#5b6770"' + (n.dir < 0 ? ' stroke-dasharray="4 3"' : "") + ' stroke-width="' + w.toFixed(1) + '" opacity="0.6"><title>' + esc(n.label) + " · " + (n.dir > 0 ? "正向" : "负向") + " · −log10(P)=" + n.score.toFixed(1) + "</title></line>";
   }).join("");
   const circles = nodes.map((n) => '<circle cx="' + n.x.toFixed(1) + '" cy="' + n.y.toFixed(1) + '" r="' + (5 + Math.min(7, n.score / 4)).toFixed(1) + '" fill="' + colorOf(n) + '" opacity="0.9"><title>' + esc(n.label) + " · " + esc(n.group) + " · −log10(P)=" + n.score.toFixed(1) + " · " + (n.dir > 0 ? "正向" : "负向") + "</title></circle>").join("");
   const legend = kind === "p"
@@ -311,8 +311,8 @@ function globePanel(rows, kind) {
     : [...new Set(nodes.map((n) => n.group))].map((g) => '<span class="chip" style="border-left:4px solid ' + (MODULE_COLORS[g] || "#777") + '">' + esc(g) + "</span>").join("");
   const centerLabel = labelOf(kind, state.currentId).label;
   const topRows = nodes.slice(0, 10).map((n) => '<tr><td>' + esc(n.label) + "</td><td>" + esc(n.group) + "</td><td>" + (n.dir > 0 ? "正向" : "负向") + '</td><td class="num">' + n.score.toFixed(1) + "</td></tr>").join("");
-  return '<p class="muted">Globe：以「' + esc(centerLabel) + '」为中心，连线指向与其关联最强的 ' + nodes.length + " 个配对；节点颜色表示" + (kind === "p" ? "暴露组" : "结局模块") + "，连线红=正向、蓝=负向，线越粗越显著。鼠标悬停可看名称。</p>" +
-    '<div class="chips">' + legend + '<span class="chip" style="border-left:4px solid #c0392b">连线：正向</span><span class="chip" style="border-left:4px solid #2e6da4">连线：负向</span></div>' +
+  return '<p class="muted">Globe：以「' + esc(centerLabel) + '」为中心，连线指向与其关联最强的 ' + nodes.length + " 个配对；节点颜色表示" + (kind === "p" ? "暴露组" : "结局模块") + "（红橙黄绿青蓝紫），实线=正向、虚线=负向，线越粗越显著。鼠标悬停可看名称。</p>" +
+    '<div class="chips">' + legend + '<span class="chip">连线：实线=正向 · 虚线=负向</span></div>' +
     '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' + edges + circles +
     '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="#1a1a1a"/><text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" font-size="12" fill="#1a1a1a">' + esc(centerLabel) + "</text></svg>" +
     "<table>" + tableHead([{ t: "配对" }, { t: kind === "p" ? "暴露组" : "模块" }, { t: "方向" }, { t: "−log10(P)", num: true }]) +
