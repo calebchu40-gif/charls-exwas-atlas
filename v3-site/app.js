@@ -1,7 +1,7 @@
 /* CHARLS ExWAS Atlas v3 — NHANES-style atlas */
 "use strict";
 
-const state = { index: null, cache: new Map(), tab: "" };
+const state = { index: null, cache: new Map(), tab: "", wave: "all" };
 const app = document.getElementById("app");
 const nf = new Intl.NumberFormat("zh-CN");
 
@@ -44,9 +44,15 @@ async function getRows(kind, id) {
 }
 
 const metaOf = (kind) => (kind === "e" ? state.index.exposures : state.index.phenotypes);
+const LABEL_FIX = {
+  cog_animal_fluency: "动物流畅性测验：46–60 秒正确数",
+  cog_csid_items: "认知测验：指向正确数",
+  cog_wordlist_repetition_count: "词语表重复次数",
+};
 const labelOf = (kind, id) => {
   const meta = metaOf(kind)[id] || { label: id, code: [] };
-  return { ...meta, label: meta.label_zh || meta.label || id };
+  const zh = LABEL_FIX[id] || meta.label_zh || meta.label || id;
+  return { ...meta, label: zh };
 };
 const kindName = (kind) => (kind === "e" ? "暴露" : "结局");
 
@@ -101,7 +107,7 @@ function selectorPage(kind) {
     <aside class="browse-side">
       <div class="side-title">By ${kind === "e" ? "Exposure" : "Phenotype"}</div>
       <select id="selselect" size="18" class="sel-select"></select>
-      <input id="selfilter" class="sel-filter" placeholder="过滤">
+      <input id="selfilter" class="sel-filter" placeholder="搜索">
     </aside>
     <section class="browse-main">
       <div class="empty">从左侧选择一个${kindName(kind)}以查看结果。</div>
@@ -112,10 +118,10 @@ function selectorPage(kind) {
 function fillSelector(kind, q) {
   const sel = document.getElementById("selselect");
   if (!sel) return;
-  const list = Object.entries(metaOf(kind)).map(([id, v]) => ({ id, label: v.label_zh || v.label || id }))
-    .filter((x) => !q || x.label.toLowerCase().includes(q) || x.id.toLowerCase().includes(q))
+  const list = Object.entries(metaOf(kind)).map(([id, v]) => ({ id, label: labelOf(kind, id).label, code: (v.code || [])[0] || id }))
+    .filter((x) => !q || x.label.toLowerCase().includes(q) || x.id.toLowerCase().includes(q) || x.code.toLowerCase().includes(q))
     .sort((a, b) => String(a.label).localeCompare(String(b.label), "zh"));
-  sel.innerHTML = list.map((x) => '<option value="' + esc(x.id) + '">' + esc(x.label) + "</option>").join("");
+  sel.innerHTML = list.map((x) => '<option value="' + esc(x.id) + '">' + esc(x.label) + "（" + esc(x.code) + "）</option>").join("");
   sel.onchange = () => { if (sel.value) location.hash = "#/" + kind + "/" + encodeURIComponent(sel.value); };
 }
 
@@ -133,7 +139,6 @@ function tabsFor(kind) {
 
 function filterBar() {
   return `<div class="controls">
-    <label>波次<select id="fw"><option value="">全部</option></select></label>
     <label>模块<select id="fm"><option value="">全部</option></select></label>
     <label>模型<select id="fmo"><option value="">全部</option><option value="M1" selected>M1</option><option value="M0">M0</option></select></label>
     <label>q 阈值<select id="fq"><option value="">全部</option><option value="0.05">q&lt;0.05</option><option value="0.01">q&lt;0.01</option></select></label>
@@ -142,22 +147,17 @@ function filterBar() {
   </div>`;
 }
 function fillFilters(rows) {
-  const add = (id, vals) => {
-    const sel = document.getElementById(id);
-    if (!sel) return;
-    vals.forEach((v) => { const o = document.createElement("option"); o.textContent = v; o.value = v; sel.appendChild(o); });
-  };
-  add("fw", [...new Set(rows.map((r) => r.w))].sort());
-  add("fm", [...new Set(rows.map((r) => r.m))].sort());
+  const sel = document.getElementById("fm");
+  if (!sel) return;
+  [...new Set(rows.map((r) => r.m))].sort().forEach((v) => { const o = document.createElement("option"); o.textContent = v; o.value = v; sel.appendChild(o); });
 }
 function applyFilters(rows) {
-  const w = document.getElementById("fw").value;
   const m = document.getElementById("fm").value;
   const mo = document.getElementById("fmo").value;
   const qmax = Number(document.getElementById("fq").value || Infinity);
   const nmin = Number(document.getElementById("fn").value || 0);
   const sort = document.getElementById("fs").value;
-  const out = rows.filter((r) => (!w || r.w === w) && (!m || r.m === m) && (!mo || r.mo === mo) && (r.n || 0) >= nmin && (qmax === Infinity || (r.q !== null && r.q < qmax)));
+  const out = rows.filter((r) => (!m || r.m === m) && (!mo || r.mo === mo) && (r.n || 0) >= nmin && (qmax === Infinity || (r.q !== null && r.q < qmax)));
   if (sort === "q") out.sort((a, b) => (a.q === null ? 2 : a.q) - (b.q === null ? 2 : b.q));
   if (sort === "p") out.sort((a, b) => (a.pv === null ? 1 : a.pv) - (b.pv === null ? 1 : b.pv));
   if (sort === "n") out.sort((a, b) => (b.n || 0) - (a.n || 0));
@@ -206,8 +206,7 @@ function scatterEffect(rows) {
     '<line x1="' + pad + '" y1="' + pad + '" x2="' + pad + '" y2="' + (H - pad) + '" stroke="#999"/>' +
     '<text x="' + (W / 2) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="13" fill="#555">效应量（β 或 log OR）</text>' +
     '<text x="18" y="' + (H / 2) + '" text-anchor="middle" font-size="13" fill="#555" transform="rotate(-90 18 ' + (H / 2) + ')">−log10(p)</text>' +
-    dots + "</svg>" +
-    '<p class="muted">点为每个波次×模块的 M1 关联；实心为 q&lt;0.05。</p>';
+    dots + "</svg>";
 }
 
 function scatterGroup(rows) {
@@ -233,8 +232,7 @@ function scatterGroup(rows) {
     '<line x1="' + pad + '" y1="' + pad + '" x2="' + pad + '" y2="' + (H - pad) + '" stroke="#999"/>' +
     '<text x="' + (W / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="#555">暴露组</text>' +
     '<text x="16" y="' + (H / 2) + '" text-anchor="middle" font-size="12" fill="#555" transform="rotate(-90 16 ' + (H / 2) + ')">−log10(p)</text>' +
-    dots + labels + "</svg>" +
-    '<p class="muted">按暴露组排列每个 M1 关联的 −log10(p)；实心为 q&lt;0.05。</p>';
+    dots + labels + "</svg>";
 }
 
 function histPanel(rows) {
@@ -251,21 +249,19 @@ function histPanel(rows) {
   return '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' +
     '<line x1="' + pad + '" y1="' + (H - pad) + '" x2="' + (W - pad) + '" y2="' + (H - pad) + '" stroke="#999"/>' +
     '<text x="' + (W / 2) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="12" fill="#555">效应量（β 或 log OR）</text>' +
-    bars + "</svg><p class=\"muted\">展示该暴露全部 M1 结果的效应量分布。</p>";
+    bars + "</svg>";
 }
 
 function r2Panel(rows, kind) {
   const other = kind === "e" ? "p" : "e";
   const pts = rows.filter((r) => r.mo === "M1" && r.r2 !== null && r.r2 !== undefined && r.pv !== null && r.pv > 0);
   if (!pts.length) {
-    return '<div class="empty">暂无可用的 R² 数值（本轮 v3 部分模型未写入 R²）。</div>';
+    return '<div class="empty">暂无 R² 数值</div>';
   }
   const vals = pts.map((r) => r.r2).sort((a, b) => a - b);
   const med = vals.length ? vals[Math.floor(vals.length / 2)] : null;
   const top = [...pts].sort((a, b) => (b.r2 || 0) - (a.r2 || 0)).slice(0, 40);
-  return '<div class="chips"><span class="chip">可计算 R² 的 M1 结果 ' + nf.format(pts.length) + " 行</span><span class=\"chip\">中位 R² " + (med === null ? "—" : fmtNum(med, 4)) + "</span></div>" +
-    '<p class="muted">这里展示的是<b>模型 R²（full-model）</b>：M1 在其完整案例样本上的加权拟合 R²（连续结局为加权 Gaussian R²，二分类为加权 McFadden 伪 R²）。'
-    + '它<b>不是</b>“暴露可解释的增量 R²”；增量 R² 需要在同一样本上重拟合 M0/M1，本轮 v3 尚未计算。</p>' +
+  return '<div class="chips"><span class="chip">M1 结果 ' + nf.format(pts.length) + ' 行</span><span class="chip">中位 R² ' + (med === null ? "—" : fmtNum(med, 4)) + "</span></div>" +
     "<table>" + tableHead([{ t: kindName(other) }, { t: "R²", num: true }, { t: "调整 R²", num: true }, { t: "−log10(P)", num: true }, { t: "q", num: true }, { t: "n", num: true }]) +
     "<tbody>" + top.map((r) => {
       const neglog = r.pv > 0 ? (-Math.log10(r.pv)).toFixed(1) : "—";
@@ -315,8 +311,7 @@ function globePanel(rows, kind) {
     : [...new Set(nodes.map((n) => n.group))].map((g) => '<span class="chip" style="border-left:4px solid ' + (MODULE_COLORS[g] || "#777") + '">' + esc(g) + "</span>").join("");
   return '<div class="chips">' + legend + '<span class="chip" style="border-left:4px solid #c0392b">正向</span><span class="chip" style="border-left:4px solid #2e6da4">负向</span></div>' +
     '<svg class="scatter" viewBox="0 0 ' + W + " " + H + '">' + edges + circles + labels +
-    '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="#1a1a1a"/><text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" font-size="12" fill="#1a1a1a">' + esc(labelOf(kind, state.currentId).label) + "</text></svg>" +
-    '<p class="muted">中心为当前' + kindName(kind) + "，周围为 −log10(P) 最大的 " + nodes.length + " 个配对；颜色表示" + (kind === "p" ? "暴露组" : "结局模块") + "，线色红=正向、蓝=负向，线宽随 −log10(P) 增大。悬停查看具体配对。</p>";
+    '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="#1a1a1a"/><text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" font-size="12" fill="#1a1a1a">' + esc(labelOf(kind, state.currentId).label) + "</text></svg>";
 }
 
 function sensPanel(rows, kind) {
@@ -342,29 +337,30 @@ function sensPanel(rows, kind) {
 function renderPanel(rows, kind) {
   const panel = document.getElementById("panel");
   if (!panel) return;
+  const view = state.wave === "all" ? rows : rows.filter((r) => r.w === state.wave);
   if (state.tab === "effect") {
     panel.innerHTML = filterBar() + '<div id="tbody"></div>';
-    fillFilters(rows);
-    const draw = () => { document.getElementById("tbody").innerHTML = summaryTable(applyFilters(rows), kind); };
-    ["fw", "fm", "fmo", "fq", "fs"].forEach((x) => (document.getElementById(x).onchange = draw));
+    fillFilters(view);
+    const draw = () => { document.getElementById("tbody").innerHTML = summaryTable(applyFilters(view), kind); };
+    ["fm", "fmo", "fq", "fs"].forEach((x) => (document.getElementById(x).onchange = draw));
     document.getElementById("fn").oninput = draw;
     draw();
   } else if (state.tab === "scatter") {
-    panel.innerHTML = scatterEffect(rows);
+    panel.innerHTML = scatterEffect(view);
   } else if (state.tab === "group") {
-    panel.innerHTML = scatterGroup(rows);
+    panel.innerHTML = scatterGroup(view);
   } else if (state.tab === "hist") {
-    panel.innerHTML = histPanel(rows);
+    panel.innerHTML = histPanel(view);
   } else if (state.tab === "r2") {
-    panel.innerHTML = r2Panel(rows, kind);
+    panel.innerHTML = r2Panel(view, kind);
   } else if (state.tab === "globe") {
-    panel.innerHTML = globePanel(rows, kind);
+    panel.innerHTML = globePanel(view, kind);
   } else {
-    panel.innerHTML = sensPanel(rows, kind);
+    panel.innerHTML = sensPanel(view, kind);
   }
 }
 
-async function entityPage(kind, id, tab) {
+async function entityPage(kind, id, tab, wave) {
   let rows;
   try { rows = await getRows(kind, id); }
   catch (err) { app.innerHTML = '<div class="empty">未找到该' + kindName(kind) + '。<br><a href="#/' + kind + '">返回列表</a></div>'; return; }
@@ -372,17 +368,26 @@ async function entityPage(kind, id, tab) {
   state.currentId = id;
   const tabs = tabsFor(kind);
   state.tab = tabs.some((t) => t[0] === tab) ? tab : tabs[0][0];
+  const waves = [...new Set(rows.map((r) => r.w))].sort();
+  state.wave = wave && waves.includes(wave) ? wave : "all";
   app.innerHTML = `<p class="muted"><a href="#/${kind}">← 按${kindName(kind)}浏览</a></p>
   <div class="entity-head">
     <h1>${esc(meta.label)}</h1>
     <p class="cat">Category: ${esc(kind === "e" ? (meta.group_zh || meta.group || "未分类") : ((meta.modules || []).join(" / ") || "—"))}</p>
     <p class="muted">变量码 ${esc((meta.code || []).slice(0, 3).join(", ") || "—")} · 波次 ${esc((meta.waves || []).join(" / "))} · ${nf.format(rows.length)} 行结果</p>
   </div>
-  <div class="tabs">${tabs.map((t) => '<button class="tab ' + (state.tab === t[0] ? "active" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>").join("")}</div>
+  <div class="tabs year-tabs" id="yeartabs">
+    <button class="tab ${state.wave === "all" ? "active" : ""}" data-wave="all">总览</button>
+    ${waves.map((w) => '<button class="tab ' + (state.wave === w ? "active" : "") + '" data-wave="' + w + '">' + w + "</button>").join("")}
+  </div>
+  <div class="tabs" id="modetabs">${tabs.map((t) => '<button class="tab ' + (state.tab === t[0] ? "active" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>").join("")}</div>
   <div id="panel" class="panel"></div>`;
   renderPanel(rows, kind);
-  document.querySelectorAll(".tab").forEach((b) => {
-    b.onclick = () => { state.tab = b.dataset.tab; document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b)); renderPanel(rows, kind); };
+  document.querySelectorAll("#yeartabs .tab").forEach((b) => {
+    b.onclick = () => { state.wave = b.dataset.wave; document.querySelectorAll("#yeartabs .tab").forEach((x) => x.classList.toggle("active", x === b)); renderPanel(rows, kind); };
+  });
+  document.querySelectorAll("#modetabs .tab").forEach((b) => {
+    b.onclick = () => { state.tab = b.dataset.tab; document.querySelectorAll("#modetabs .tab").forEach((x) => x.classList.toggle("active", x === b)); renderPanel(rows, kind); };
   });
 }
 
@@ -446,19 +451,13 @@ function morePage() {
   const rows = Object.entries(modCount).sort((a, b) => b[1] - a[1]);
   return '<div class="hero"><h1>更多 CHARLS 资源</h1><p class="lead">本页汇总与 CHARLS 暴露组-表型组图谱相关的站点、数据与方法入口。</p></div>' +
     '<div class="cards3">' +
-    '<a class="entry" href="https://calebchu40-gif.github.io/charls-exwas-atlas/" target="_blank" rel="noopener"><b>v1 旧版图谱</b><span>840 主家族 + 全扫描 113,201 条旧结果；保留作为历史层。</span></a>' +
     '<a class="entry" href="https://charls.pku.edu.cn/" target="_blank" rel="noopener"><b>CHARLS 官网</b><span>中国健康与养老追踪调查官方数据、问卷、Codebook 与使用协议。</span></a>' +
     '<a class="entry" href="https://github.com/calebchu40-gif/charls-exwas-atlas" target="_blank" rel="noopener"><b>GitHub 仓库</b><span>站点源码、分析代码、方法文档与发布流程。</span></a>' +
     "</div>" +
     '<div class="card"><h2>数据覆盖</h2><p class="muted">本图谱覆盖 CHARLS 2011 / 2013 / 2015 / 2018 / 2020 五个波次；按暴露模块统计的概念数如下。</p>' +
     "<table>" + tableHead([{ t: "模块" }, { t: "暴露概念数", num: true }]) + "<tbody>" +
     rows.map(([m, n]) => "<tr><td>" + esc(m) + '</td><td class="num">' + nf.format(n) + "</td></tr>").join("") + "</tbody></table>" +
-    '<p class="muted">结局覆盖 180 个概念，来自 interview / blood / anthropometry / covid / HCAP 模块；2018 HCAP 为 60+ 子样本，权重为近似。</p></div>' +
-    '<div class="card"><h2>相关说明</h2><ul class="muted" style="margin:0;padding-left:18px">' +
-    "<li>v3 与 v1 是两套独立结果，数字不可相加或混用。</li>" +
-    "<li>公开层只含聚合结果，不含个体记录；7 个概念因标签待核已 withhold。</li>" +
-    "<li>R² 板块目前展示模型 R²（full-model）；增量 R² 尚未重算。</li>" +
-    "<li>方法与限制见 <a href=\"#/methods\">方法与数据</a>。</li></ul></div>";
+    '<p class="muted">结局覆盖 180 个概念，来自 interview / blood / anthropometry / covid / HCAP 模块。</p></div>';
 }
 
 /* ---------- 方法 ---------- */
@@ -470,14 +469,13 @@ function methodsPage() {
     "<dt>权重</dt><dd>按结局模块选择（interview / blood / anthropometry / covid）；配对继承结局模块权重；not_measured 即阻断。</dd>" +
     "<dt>多重检验</dt><dd>每个 wave×module×model family 内 BY + Bonferroni；q 是 family 内校正，不是全局 FDR。</dd>" +
     '<dt>序数分数</dt><dd>ADL、IADL、情绪、自评健康等 1–k 有序量表按序数分数（线性模型）估计，标记为 <span class="tag ord">序数</span>。</dd>' +
-    "<dt>展示门槛</dt><dd>n ≥ 100、design df &gt; 5、PSU ≥ 30、稳定性检查通过；未通过的行不展示。</dd>" +
-    "<dt>不能写的</dt><dd>关联不是因果；q 不是全局 FDR；跨波方向一致性不是复现率。</dd></dl></div>";
+    "<dt>展示门槛</dt><dd>n ≥ 100、design df &gt; 5、PSU ≥ 30、稳定性检查通过；未通过的行不展示。</dd></dl></div>";
 }
 
 /* ---------- 路由 ---------- */
 async function route() {
   await loadIndex();
-  document.getElementById("release").textContent = state.index.release_id + " · " + nf.format(state.index.n_rows) + " 行 · 只发布聚合结果";
+  document.getElementById("release").textContent = state.index.release_id + " · " + nf.format(state.index.n_rows) + " 行";
   const hash = location.hash.replace(/^#/, "") || "/";
   const hashParts = hash.split("?");
   const query = new URLSearchParams(hashParts[1] || "");
@@ -494,7 +492,7 @@ async function route() {
       app.innerHTML = selectorPage("e"); fillSelector("e", "");
       document.getElementById("selfilter").oninput = (e) => fillSelector("e", e.target.value.trim().toLowerCase());
     } else if ((parts[0] === "p" || parts[0] === "e") && parts.length >= 2) {
-      await entityPage(parts[0], decodeURIComponent(parts[1]), query.get("tab"));
+      await entityPage(parts[0], decodeURIComponent(parts[1]), query.get("tab"), query.get("wave"));
     } else if (parts[0] === "pair") {
       await pairPage(decodeURIComponent(parts[1] || ""), decodeURIComponent(parts[2] || ""));
     } else if (parts[0] === "groups") {
